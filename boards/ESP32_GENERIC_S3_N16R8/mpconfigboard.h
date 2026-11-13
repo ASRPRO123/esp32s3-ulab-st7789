@@ -28,4 +28,9 @@
 #define MICROPY_PY_UCTYPES            (1)
 #define MICROPY_PY_UCTYPES_NATIVE_C_TYPES (1)
 
+/* deflate: zlib/gzip/raw DEFLATE codec backing the frozen zlib.py shim.
+ * decompress is on at EXTRA_FEATURES; compress is pinned on explicitly. */
+#define MICROPY_PY_DEFLATE            (1)
+#define MICROPY_PY_DEFLATE_COMPRESS   (1)
+
 /* Flash size 16 MB, PSRAM 8 MB octal - configured via sdkconfig. */

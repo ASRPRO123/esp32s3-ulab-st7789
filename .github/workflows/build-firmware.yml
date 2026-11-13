@@ -79,6 +79,12 @@ jobs:
           cp -v project/modules/shutil/shutil.py \
                 micropython/ports/esp32/modules/shutil.py
 
+          cp -v project/modules/threading/threading.py \
+                micropython/ports/esp32/modules/threading.py
+
+          cp -v project/modules/zlib/zlib.py \
+                micropython/ports/esp32/modules/zlib.py
+
           mkdir -p micropython/ports/esp32/modules/ulab
           cp -rv ulab/code/* micropython/ports/esp32/modules/ulab/
           cp -v project/modules/ulab-config/ulab_config.h \

@@ -21,9 +21,12 @@ extension mirror of the custom `ctypes` scalar types.
 |---|---|---|
 | `ulab` | C, upstream 6.12.1 | Full upstream feature set; overrides live in `modules/ulab-config/ulab_config.h` |
 | `shutil` | Frozen pure Python | Thin shim over `os`; copied flat into `ports/esp32/modules/shutil.py` by CI |
+| `threading` | Frozen pure Python | Subset over the built-in `_thread`; copied flat by CI. See limitations below |
+| `zlib` | Frozen pure Python | Shim over the built-in `deflate.DeflateIO`; copied flat by CI |
+| `deflate` | Built-in C | DEFLATE/zlib/gzip/raw codec; decompress + compress pinned on in `mpconfigboard.h` |
 | `uctypes` | Built-in | Kept enabled explicitly in `mpconfigboard.h` |
 | `ctypes` | Custom C extension | Minimal ctypes-compatible scalar wrapper; source in `modules/ctypes/` |
-| `st7789` | C driver | russhughes driver; pins are passed at runtime, not compiled in |
+| `st7789` | C driver | russhughes driver; pins are passed at runtime; bundles JPEG (`tjpgd565`) and PNG (`pngle`/`miniz`) decoders |
 
 ## Repository layout
 
@@ -31,6 +34,8 @@ extension mirror of the custom `ctypes` scalar types.
 boards/ESP32_GENERIC_S3_N16R8/   board definition, sdkconfig, partitions.csv, manifest.py
 modules/ctypes/                   firmware C extension (ctypes_mp.c, ctypes_common.h)
 modules/shutil/shutil.py          frozen pure-Python shutil
+modules/threading/threading.py    frozen pure-Python threading subset
+modules/zlib/zlib.py              frozen pure-Python zlib shim over deflate
 modules/ulab-config/ulab_config.h ulab feature override header
 pc/                               CPython extension mirror (ctypes_pc.c, setup.py, baseconv.py)
 .github/workflows/                two CI pipelines (firmware, PC .pyd)
@@ -134,14 +139,22 @@ print(a + a)
 ## Known limitations
 
 - The firmware `ctypes` module is a minimal scalar wrapper: it provides the
-  fixed-width scalar factories, `.value`, `sizeof` and `addressof`. It does
+  fixed-width scalar factories, `.value`, `sizeof` and `addressof`. It does not
   **not** implement `Structure`, `Array`, `POINTER` or function pointers; use
   `uctypes` for structured memory access.
 - On the 32-bit Xtensa S3, 64-bit scalar values round-trip through
   `mp_obj_get_ll`/`mp_obj_new_int_from_ull`; values outside the firmware
   integer range follow MicroPython's normal integer semantics.
-- st7789 bitmap fonts and JPG/PNG assets are not frozen into the firmware;
-  upload them to the VFS at runtime.
+- The `threading` module is a pure-Python subset over `_thread`: `Thread`,
+  `Lock`, `RLock`, `Event`, `Semaphore`, `BoundedSemaphore`, `Timer`, `local`,
+  `current_thread`, `main_thread`, `enumerate`, `active_count`. Waiting is a
+  `time.sleep_ms` poll loop, so wakeup has latency and burns CPU while blocked;
+  the native `_thread` lock has no working timeout argument. Not implemented:
+  `Condition`, `ThreadGroup`, `Barrier`, lock timeouts, signal handling, full
+  `excepthook` semantics.
+- The JPEG/PNG decoders are compiled into the `st7789` C module, but bitmap
+  fonts and JPG/PNG image assets are not frozen into the firmware; upload them
+  to the VFS at runtime.
 - Compatibility of the st7789 driver with MicroPython 1.29 / IDF 5.5.2 and the
   final flash usage of the full ulab build are confirmed by the CI build log;
   any source-level incompatibility must be fixed in the CI patch step without
