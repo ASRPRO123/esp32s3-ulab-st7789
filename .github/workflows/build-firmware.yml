@@ -1,0 +1,112 @@
+name: Build MicroPython firmware (ESP32-S3 N16R8)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  MPY_VERSION: v1.29.0
+  ULAB_VERSION: 6.12.1
+  IDF_VERSION: v5.5.2
+  ST7789_SHA: 447d5fa8692ffc67acfc2d631595e4ded881f591
+  BOARD: ESP32_GENERIC_S3_N16R8
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Checkout MicroPython source
+        uses: actions/checkout@v4
+        with:
+          repository: micropython/micropython
+          ref: ${{ env.MPY_VERSION }}
+          path: micropython
+          submodules: true
+
+      - name: Checkout ulab
+        uses: actions/checkout@v4
+        with:
+          repository: v923z/micropython-ulab
+          ref: ${{ env.ULAB_VERSION }}
+          path: ulab
+
+      - name: Checkout st7789 driver (pinned commit)
+        uses: actions/checkout@v4
+        with:
+          repository: russhughes/st7789_mpy
+          ref: ${{ env.ST7789_SHA }}
+          path: st7789
+
+      - name: Install ESP-IDF
+        run: |
+          git clone -b ${{ env.IDF_VERSION }} --depth 1 --recursive \
+            https://github.com/espressif/esp-idf.git /opt/esp-idf
+          cd /opt/esp-idf
+          ./install.sh esp32s3
+
+      - name: Build mpy-cross
+        run: |
+          cd micropython/mpy-cross
+          make -j"$(nproc)"
+
+      - name: Install board definition and modules into MicroPython tree
+        run: |
+          set -e
+
+          mkdir -p "micropython/ports/esp32/boards/${{ env.BOARD }}"
+          cp -v "project/boards/${{ env.BOARD }}/"* \
+                "micropython/ports/esp32/boards/${{ env.BOARD }}/"
+
+          cp -v "project/boards/${{ env.BOARD }}/partitions.csv" \
+                micropython/ports/esp32/partitions.csv
+
+          mkdir -p micropython/ports/esp32/modules/ctypes
+          cp -v project/modules/ctypes/*.c \
+                project/modules/ctypes/*.h \
+                project/modules/ctypes/micropython.cmake \
+                micropython/ports/esp32/modules/ctypes/
+
+          cp -v project/modules/shutil/shutil.py \
+                micropython/ports/esp32/modules/shutil.py
+
+          mkdir -p micropython/ports/esp32/modules/ulab
+          cp -rv ulab/code/* micropython/ports/esp32/modules/ulab/
+          cp -v project/modules/ulab-config/ulab_config.h \
+                micropython/ports/esp32/modules/ulab/ulab_config.h
+          echo 'target_compile_definitions(usermod_ulab INTERFACE ULAB_CONFIG_FILE="ulab_config.h")' \
+            >> micropython/ports/esp32/modules/ulab/micropython.cmake
+
+          mkdir -p micropython/ports/esp32/modules/st7789
+          cp -v st7789/micropython.cmake \
+                micropython/ports/esp32/modules/st7789/
+          cp -rv st7789/st7789 micropython/ports/esp32/modules/st7789/
+
+      - name: Build firmware
+        run: |
+          # shellcheck disable=SC1091
+          source /opt/esp-idf/export.sh
+          cd micropython/ports/esp32
+          make BOARD="${{ env.BOARD }}" -j3
+
+      - name: List build output
+        run: |
+          find "micropython/ports/esp32/build-${{ env.BOARD }}" -name "*.bin" -exec ls -lh {} \;
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: micropython-${{ env.BOARD }}-firmware
+          path: |
+            micropython/ports/esp32/build-${{ env.BOARD }}/**/*.bin
+          if-no-files-found: error
+          retention-days: 30
