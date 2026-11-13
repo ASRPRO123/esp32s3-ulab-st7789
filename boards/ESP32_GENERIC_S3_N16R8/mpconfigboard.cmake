@@ -13,6 +13,9 @@ set(SDKCONFIG_DEFAULTS
     boards/sdkconfig.ble
     boards/sdkconfig.flash_qio_80m
     boards/sdkconfig.240mhz
+    # spiram_quad enables CONFIG_SPIRAM, boot init, malloc, 80M speed;
+    # spiram_oct then overrides the mode from QUAD to OCT.
+    boards/sdkconfig.spiram_quad
     boards/sdkconfig.spiram_oct
     # Board-specific overrides (16MB flash size + custom partition table)
     ${MICROPY_BOARD_DIR}/sdkconfig
