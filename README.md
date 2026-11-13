@@ -32,7 +32,7 @@ boards/ESP32_GENERIC_S3_N16R8/   board definition, sdkconfig, partitions.csv, ma
 modules/ctypes/                   firmware C extension (ctypes_mp.c, ctypes_common.h)
 modules/shutil/shutil.py          frozen pure-Python shutil
 modules/ulab-config/ulab_config.h ulab feature override header
-pc/                               CPython extension mirror (ctypes_pc.c, setup.py)
+pc/                               CPython extension mirror (ctypes_pc.c, setup.py, baseconv.py)
 .github/workflows/                two CI pipelines (firmware, PC .pyd)
 ```
 
@@ -62,6 +62,10 @@ The application image `micropython.bin` is flashed at **`0x10000`**.
 Runs on `windows-latest`, CPython 3.13 x64, builds `mpctypes` in place and
 uploads `mpctypes.cp313-win_amd64.pyd`. On the PC the module is named
 `mpctypes` so it does not shadow the standard library `ctypes`.
+
+`pc/baseconv.py` is a pure-Python wrapper that loads the external
+`baseconv.dll` through the standard library `ctypes`; it is not compiled by
+CI and the DLL must be placed next to the module on the PC.
 
 ## Usage examples
 
@@ -105,6 +109,20 @@ f = ctypes.c_float(3.14)
 print(f.value)
 ```
 
+### baseconv.dll wrapper (PC only)
+
+`baseconv.dll` is an x86-64 Windows native library; it cannot run on the
+ESP32-S3. Load it from CPython through the standard `ctypes`:
+
+```python
+from baseconv import convert
+
+print(convert("255", 10, 16))
+```
+
+The wrapper calls `free_str` on the result buffer after reading it; the
+actual output string and case are to be confirmed against the DLL on Windows.
+
 ### ulab
 
 ```python
@@ -128,3 +146,7 @@ print(a + a)
   final flash usage of the full ulab build are confirmed by the CI build log;
   any source-level incompatibility must be fixed in the CI patch step without
   altering the pinned upstream version.
+- The `baseconv.dll` wrapper uses a reverse-derived prototype
+  (`int base_convert_str(const char *, int, int, char **)`,
+  `void free_str(char *)`) and provisional error-code mapping; confirm both
+  against the DLL's C source before relying on edge-case behavior.
