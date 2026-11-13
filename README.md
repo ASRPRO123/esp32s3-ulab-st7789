@@ -139,7 +139,7 @@ print(a + a)
 ## Known limitations
 
 - The firmware `ctypes` module is a minimal scalar wrapper: it provides the
-  fixed-width scalar factories, `.value`, `sizeof` and `addressof`. It does not
+  fixed-width scalar factories, `.value`, `sizeof` and `addressof`. It does
   **not** implement `Structure`, `Array`, `POINTER` or function pointers; use
   `uctypes` for structured memory access.
 - On the 32-bit Xtensa S3, 64-bit scalar values round-trip through
