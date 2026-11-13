@@ -6,6 +6,8 @@
 
 #include "ctypes_common.h"
 
+static PyTypeObject PyCtScalarType;
+
 typedef struct {
     PyObject_HEAD
     const ct_type_t *type;
